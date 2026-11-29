@@ -42,6 +42,43 @@ README.md:5 [wrong-case] "docs/Board-light.png" has different casing in Git. Use
 Checked 1 image embed and 3 local references across 1 file. Skipped 0 external or embedded references. Found 1 issue.
 ~~~
 
+## JSON output
+
+Use `--format=json` to capture one JSON report on standard output for CI or other tools.
+
+~~~sh
+readme-media-check --format=json README.md > media-report.json
+~~~
+
+The same example produces this report.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "README.md",
+      "images": 1,
+      "checked": 3,
+      "skipped": 0,
+      "findings": [
+        {
+          "line": 5,
+          "code": "wrong-case",
+          "message": "\"docs/Board-light.png\" has different casing in Git. Use \"docs/board-light.png\"."
+        }
+      ]
+    }
+  ],
+  "totals": { "files": 1, "images": 1, "checked": 3, "skipped": 0, "findings": 1 },
+  "error": null
+}
+~~~
+
+Paths are relative to the repository root. Findings use one-based line numbers. The counters distinguish image embeds, checked local references, and skipped external or embedded references.
+
+The exit codes stay the same in JSON mode. Findings appear in the files with exit code `1`. If the check cannot run, exit code `2` sets `error` to an object containing `message` and `code`. The code is `usage` for invalid arguments or `operation` for errors such as unreadable files. Files checked before an error remain in the report. Help output stays in text.
+
 ## What it checks
 
 - Inline and reference-style Markdown images, HTML `<img>`, and `srcset` candidates on picture sources and images.

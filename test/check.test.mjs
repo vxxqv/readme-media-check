@@ -25,7 +25,10 @@ function fixture(t) {
     write("assets/" + media);
   }
   git("add", "assets");
-  return { root, write };
+  const run = (...args) => spawnSync(process.execPath, [bin, ...args], {
+    cwd: root, encoding: "utf8", windowsHide: true,
+  });
+  return { root, write, run };
 }
 
 test("finds inline, angle-bracket and reference images with original line numbers", () => {
@@ -130,10 +133,7 @@ test("diagnoses a missing picture fallback, source ordering and dark mode shadow
 });
 
 test("CLI reports useful errors and distinguishes usage failures from findings", (t) => {
-  const { root, write } = fixture(t);
-  const run = (...args) => spawnSync(process.execPath, [bin, ...args], {
-    cwd: root, encoding: "utf8", windowsHide: true,
-  });
+  const { write, run } = fixture(t);
   write("README.md", "![Timeline of two CI runs](assets/workflow.png)\n");
   write("docs/guide.md", "![Timeline of two CI runs](../assets/Workflow.png)\n");
   const clean = run();
@@ -142,7 +142,73 @@ test("CLI reports useful errors and distinguishes usage failures from findings",
   const dirty = run("README.md", "docs/guide.md");
   assert.equal(dirty.status, 1, dirty.stderr);
   assert.match(dirty.stderr, /docs\/guide\.md:1 \[wrong-case\]/);
+  const explicit = run("--format=text", "README.md", "docs/guide.md");
+  assert.deepEqual([explicit.status, explicit.stdout, explicit.stderr], [dirty.status, dirty.stdout, dirty.stderr]);
   assert.equal(run("--help").status, 0);
   assert.equal(run("--does-not-exist").status, 2);
+  assert.equal(run("--format=unknown").status, 2);
   assert.equal(run("absent.md").status, 2);
+});
+
+test("JSON mode emits one clean report with counters and no text diagnostics", (t) => {
+  const { write, run } = fixture(t);
+  write("README.md", [
+    "![Timeline of two CI runs](assets/workflow.png)",
+    "![Current build status](https://example.org/no-request.svg)",
+  ].join("\n"));
+  const result = run("--format=json");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  assert.deepEqual(JSON.parse(result.stdout), {
+    schemaVersion: 1,
+    files: [
+      { path: "README.md", images: 2, checked: 1, skipped: 1, findings: [] },
+    ],
+    totals: { files: 1, images: 2, checked: 1, skipped: 1, findings: 0 },
+    error: null,
+  });
+});
+
+test("JSON mode preserves per-file findings and exits with status 1", (t) => {
+  const { write, run } = fixture(t);
+  write("README.md", "![Workflow graph](assets/workflow.png)");
+  write("docs/guide.md", "# Guide\n\n![Workflow graph](../assets/Workflow.png)");
+  const result = run("--format", "json", "README.md", "docs/guide.md");
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr, "");
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.error, null);
+  assert.deepEqual(report.totals, { files: 2, images: 2, checked: 2, skipped: 0, findings: 1 });
+  assert.deepEqual(report.files.map((file) => file.path), ["README.md", "docs/guide.md"]);
+  assert.deepEqual(report.files[0].findings, []);
+  assert.equal(report.files[1].findings.length, 1);
+  const [finding] = report.files[1].findings;
+  assert.equal(finding.line, 3);
+  assert.equal(finding.code, "wrong-case");
+  assert.match(finding.message, /Use "assets\/workflow\.png"/);
+});
+
+test("JSON mode keeps the schema on operational and usage errors", (t) => {
+  const { write, run } = fixture(t);
+  write("README.md", "![Workflow graph](assets/workflow.png)");
+
+  const operationalResult = run("--format=json", "README.md", "absent.md");
+  assert.equal(operationalResult.status, 2);
+  assert.equal(operationalResult.stderr, "");
+  const operational = JSON.parse(operationalResult.stdout);
+  assert.equal(operational.schemaVersion, 1);
+  assert.deepEqual(operational.totals, { files: 1, images: 1, checked: 1, skipped: 0, findings: 0 });
+  assert.equal(operational.files[0].path, "README.md");
+  assert.equal(operational.error.code, "operation");
+  assert.match(operational.error.message, /absent\.md/);
+
+  const usageResult = run("--format=json", "--does-not-exist");
+  assert.equal(usageResult.status, 2);
+  assert.equal(usageResult.stderr, "");
+  const usage = JSON.parse(usageResult.stdout);
+  assert.equal(usage.schemaVersion, 1);
+  assert.deepEqual(usage.files, []);
+  assert.deepEqual(usage.totals, { files: 0, images: 0, checked: 0, skipped: 0, findings: 0 });
+  assert.equal(usage.error.code, "usage");
+  assert.match(usage.error.message, /does-not-exist/);
 });
