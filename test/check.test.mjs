@@ -140,7 +140,7 @@ test("CLI reports useful errors and distinguishes usage failures from findings",
   assert.equal(clean.status, 0, clean.stderr);
   assert.match(clean.stdout, /1 local reference across 1 file.*Found 0 issues/);
   const dirty = run("README.md", "docs/guide.md");
-  assert.equal(dirty.status, 1);
+  assert.equal(dirty.status, 1, dirty.stderr);
   assert.match(dirty.stderr, /docs\/guide\.md:1 \[wrong-case\]/);
   assert.equal(run("--help").status, 0);
   assert.equal(run("--does-not-exist").status, 2);

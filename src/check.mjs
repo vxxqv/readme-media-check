@@ -10,7 +10,7 @@ function git(cwd, ...args) {
 }
 
 export function repository(cwd) {
-  const root = git(cwd, "rev-parse", "--show-toplevel").trimEnd();
+  const root = realpathSync.native(git(cwd, "rev-parse", "--show-toplevel").trimEnd());
   const entries = new Map();
   const folded = new Map();
   for (const row of git(root, "ls-files", "--cached", "--stage", "-z").split("\0")) {
@@ -35,8 +35,8 @@ function outside(root, absolute) {
 }
 
 export function readDocument(root, cwd, filename) {
-  const absolute = path.resolve(cwd, filename);
-  if (outside(root, absolute) || outside(realpathSync(root), realpathSync(absolute))) {
+  const absolute = realpathSync.native(path.resolve(cwd, filename));
+  if (outside(root, absolute)) {
     throw new Error("README must be inside the Git worktree: " + JSON.stringify(filename));
   }
   return {
@@ -117,7 +117,7 @@ export function checkDocument(repo, document) {
       const absolute = path.join(repo.root, ...file.split("/"));
       let available;
       try {
-        available = lstatSync(absolute).isFile() && !outside(realpathSync(repo.root), realpathSync(absolute));
+        available = lstatSync(absolute).isFile() && !outside(repo.root, realpathSync.native(absolute));
       } catch {
         available = false;
       }
