@@ -2,6 +2,30 @@
 
 Check GitHub README images before merge. Catch path casing that works on a local machine but fails on GitHub, unstaged screenshots, placeholder alt text, and dark-mode sources hidden by an earlier unconditional source.
 
+## Run it in GitHub Actions
+
+Add the action after checkout. It checks the root `README.md` by default and writes each finding with a file and line number in the job log.
+
+~~~yaml
+name: README media
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: vxxqv/readme-media-check@v0.3.0
+        with:
+          paths: |
+            README.md
+            docs/setup.md
+~~~
+
+Omit `paths` to check only the root README. If you supply paths, list one Git worktree-relative Markdown file per line. The action reads files from the default checkout location and uses GitHub Actions' Node 24 runtime. It exits `1` for findings and `2` when it cannot complete the check. [Action release](https://github.com/vxxqv/readme-media-check/releases/tag/v0.3.0)
+
 ## Run it
 
 Requires Node.js 24 or newer and Git. Clone the tool, then run the CLI from the worktree you want to check. The package has no dependencies.
