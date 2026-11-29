@@ -1,0 +1,10 @@
+name: README Media Check
+description: Check Git-tracked README images, alt text, and light/dark picture fallbacks.
+inputs:
+  paths:
+    description: One literal, repository-relative README path per line.
+    required: false
+    default: README.md
+runs:
+  using: node24
+  main: action.mjs

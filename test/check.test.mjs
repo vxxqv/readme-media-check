@@ -9,6 +9,7 @@ import { scanImages } from "../src/scan.mjs";
 import { checkDocument, repository } from "../src/check.mjs";
 
 const bin = fileURLToPath(new URL("../bin/readme-media-check.mjs", import.meta.url));
+const action = fileURLToPath(new URL("../action.mjs", import.meta.url));
 const backtick = "\x60";
 
 function fixture(t) {
@@ -28,7 +29,12 @@ function fixture(t) {
   const run = (...args) => spawnSync(process.execPath, [bin, ...args], {
     cwd: root, encoding: "utf8", windowsHide: true,
   });
-  return { root, write, run };
+  const runAction = (paths = "") => spawnSync(process.execPath, [action], {
+    cwd: path.join(root, "docs"),
+    env: { ...process.env, INPUT_PATHS: paths, GITHUB_WORKSPACE: root },
+    encoding: "utf8", windowsHide: true,
+  });
+  return { root, write, run, runAction };
 }
 
 test("finds inline, angle-bracket and reference images with original line numbers", () => {
@@ -211,4 +217,46 @@ test("JSON mode keeps the schema on operational and usage errors", (t) => {
   assert.deepEqual(usage.totals, { files: 0, images: 0, checked: 0, skipped: 0, findings: 0 });
   assert.equal(usage.error.code, "usage");
   assert.match(usage.error.message, /does-not-exist/);
+});
+
+test("Action defaults to the workspace README and accepts literal newline-separated paths", (t) => {
+  const { write, runAction } = fixture(t);
+  write("README.md", "![Workflow graph](assets/workflow.png)");
+  write("docs/Media Guide.md", "# Guide\n\n![Workflow graph](../assets/Workflow.png)");
+  const clean = runAction();
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(clean.stderr, "");
+  assert.match(clean.stdout, /checked 1 file\(s\), found 0 issue\(s\)/);
+
+  const dirty = runAction("README.md\r\n\r\n  docs/Media Guide.md \r\n");
+  assert.equal(dirty.status, 1, dirty.stderr);
+  assert.match(dirty.stderr, /docs\/Media Guide\.md:3 \[wrong-case\].*Use "assets\/workflow\.png"/);
+  assert.match(dirty.stdout, /checked 2 file\(s\), found 1 issue\(s\)/);
+});
+
+test("Action logs repository-controlled paths as data, including legacy runner command prefixes", (t) => {
+  const { write, runAction } = fixture(t);
+  write("README.md", [
+    '![Workflow graph](assets/%23%23%5Bwarning%5Dlegacy.png)',
+    '![Workflow graph](assets/%0A%3A%3Awarning%3A%3Amodern.png)',
+  ].join("\n"));
+  const result = runAction();
+  assert.equal(result.status, 1, result.stderr);
+  const diagnostics = result.stderr.trim().split(/\r?\n/);
+  assert.equal(diagnostics.length, 2);
+  assert.match(diagnostics[0], /^readme-media-check: README\.md:1 \[not-tracked\].*##\\u005bwarning]legacy/);
+  assert.match(diagnostics[1], /^readme-media-check: README\.md:2 \[not-tracked\].*\\u003a\\u003awarning/);
+  assert.doesNotMatch(result.stderr, /##\[|::/);
+});
+
+test("Action returns an operational failure for unavailable or absolute paths", (t) => {
+  const { root, write, runAction } = fixture(t);
+  write("README.md", "![Workflow graph](assets/workflow.png)");
+  const unavailable = runAction("docs/absent##[warning].md");
+  assert.equal(unavailable.status, 2);
+  assert.match(unavailable.stderr, /could not run:.*absent##\\u005bwarning]/);
+  assert.doesNotMatch(unavailable.stderr, /##\[/);
+  const absolute = runAction(path.join(root, "README.md"));
+  assert.equal(absolute.status, 2);
+  assert.match(absolute.stderr, /Use a repository-relative README path/);
 });
