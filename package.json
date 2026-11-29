@@ -1,0 +1,13 @@
+{
+  "name": "readme-media-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Check GitHub README image paths, alt text, and light/dark picture fallbacks offline.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "bin": { "readme-media-check": "bin/readme-media-check.mjs" },
+  "scripts": {
+    "test": "node --test"
+  }
+}
