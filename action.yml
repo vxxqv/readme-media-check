@@ -4,7 +4,10 @@ inputs:
   paths:
     description: One literal, repository-relative README path per line.
     required: false
-    default: README.md
+  all:
+    description: Check every tracked Markdown file instead of the default README.md. Omit paths.
+    required: false
+    default: 'false'
 runs:
   using: node24
   main: action.mjs

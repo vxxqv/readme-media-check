@@ -1,3 +1,4 @@
+import { trackedMarkdown } from "./src/discover.mjs";
 import path from "node:path";
 import { checkDocument, readDocument, repository } from "./src/check.mjs";
 
@@ -11,11 +12,15 @@ function logText(value) {
 }
 
 function main() {
-  const paths = (process.env.INPUT_PATHS ?? "").split(/\r\n|\r|\n/).map((line) => line.trim()).filter(Boolean);
-  if (!paths.length) paths.push("README.md");
+  const all = (process.env.INPUT_ALL || "false").trim().toLowerCase();
+  let paths = (process.env.INPUT_PATHS ?? "").split(/\r\n|\r|\n/).map((line) => line.trim()).filter(Boolean);
 
   try {
+    if (!["true", "false"].includes(all)) throw new Error("Set all to true or false.");
+    if (all === "true" && paths.length) throw new Error("Use either all or paths.");
     const repo = repository(process.env.GITHUB_WORKSPACE || process.cwd());
+    if (all === "true") paths = trackedMarkdown(repo);
+    else if (!paths.length) paths.push("README.md");
     let findings = 0;
     for (const file of paths) {
       if (path.posix.isAbsolute(file) || path.win32.parse(file).root) {

@@ -17,14 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: vxxqv/readme-media-check@v0.3.0
+      - uses: vxxqv/readme-media-check@v0.4.0
         with:
           paths: |
             README.md
             docs/setup.md
 ~~~
 
-Omit `paths` to check only the root README. If you supply paths, list one Git worktree-relative Markdown file per line. The action reads files from the default checkout location and uses GitHub Actions' Node 24 runtime. It exits `1` for findings and `2` when it cannot complete the check. [Action release](https://github.com/vxxqv/readme-media-check/releases/tag/v0.3.0)
+By default the action checks only the root README. Set `all: 'true'` instead of `paths` to check every tracked Markdown document. See [repository-wide checks](docs/discovery.md). If you supply paths, list one Git worktree-relative Markdown file per line. The action reads files from the default checkout location and uses GitHub Actions' Node 24 runtime. It exits `1` for findings and `2` when it cannot complete the check. [Action release](https://github.com/vxxqv/readme-media-check/releases/tag/v0.4.0)
 
 ## Run it
 
@@ -41,9 +41,10 @@ If you use npm, run `npm link` once from the tool checkout to put `readme-media-
 ~~~sh
 readme-media-check
 readme-media-check README.md docs/setup.md
+readme-media-check --all
 ~~~
 
-With no paths, the CLI checks the Git repository’s root `README.md`. Pass file paths to check additional Markdown documents.
+With no paths, the CLI checks the Git repository’s root `README.md`. Use explicit paths for selected guides or `--all` for tracked `.md`, `.markdown` and `.mdx` files. Combining the two is a usage error.
 
 ## Example
 

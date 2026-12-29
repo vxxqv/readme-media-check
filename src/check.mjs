@@ -81,8 +81,18 @@ function meaningfulAlt(value, references) {
   return !references.some((reference) => {
     const pathname = reference.trim().split(/[?#]/, 1)[0];
     if (alt === pathname) return true;
-    const name = path.posix.basename(pathname);
-    return /\.[a-z0-9]{2,5}$/i.test(name) && alt.toLowerCase() === name.toLowerCase();
+    const filenameMatches = (source) => {
+      const name = path.posix.basename(source).replace(/\s+/g, " ");
+      return /\.[a-z0-9]{2,5}$/i.test(name) && alt.toLowerCase() === name.toLowerCase();
+    };
+    if (filenameMatches(pathname)) return true;
+    try {
+      const decoded = decodeURIComponent(pathname);
+      return alt === decoded || filenameMatches(decoded);
+    } catch {
+      // Local path validation reports malformed escapes separately.
+      return false;
+    }
   });
 }
 
